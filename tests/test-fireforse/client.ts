@@ -15,9 +15,12 @@ npm install ts-node -g
 import { subscribeRepos, SubscribeReposMessage, ComAtprotoSyncSubscribeRepos, } from 'atproto-firehose'
 import yargs            from 'yargs/yargs';
 
-async function main(opt: any)
-{
-    const client = subscribeRepos(opt.host, { decodeRepoOps: true })
+type Options = {
+  host: string;
+};
+
+async function main(opt: Options): Promise<void> {
+    const client = subscribeRepos(opt.host, { decodeRepoOps: true });
     client.on('message', (tmp: SubscribeReposMessage) => {
         console.log(tmp)
         if (tmp.ops != undefined && Array.isArray(tmp.ops))
@@ -28,9 +31,12 @@ async function main(opt: any)
 
 const opt = yargs(process.argv.slice(2)).options({
   host:        { type: 'string', default: process.env.DOMAIN ? `wss://bgs.${process.env.DOMAIN}` : 'wss://bsky.network', description: 'URL to subscribeRepos' },
-  tls:         { type: 'string', default: '0', description: 'ignore TLS verification(NODE_TLS_REJECT_UNAUTHORIZED)'},
+  tls:         { type: 'string', default: '1', description: 'set NODE_TLS_REJECT_UNAUTHORIZED explicitly for local development'},
 }).parseSync();
 
-process.env['NODE_TLS_REJECT_UNAUTHORIZED']=opt.tls
+process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = opt.tls
 console.log(opt.host)
-main(opt)
+main(opt as Options).catch((error: unknown) => {
+  console.error('Failed to subscribe to the repository firehose:', error);
+  process.exitCode = 1;
+});

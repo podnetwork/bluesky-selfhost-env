@@ -3,8 +3,17 @@
 import { AtpAgent } from "@atproto/api";
 import yargs        from 'yargs/yargs';
 
-const main = async function (opt: any) {
+type Options = {
+  pdsURL: string;
+  handle: string;
+  password: string;
+  uri: string;
+  cid: string;
+  label: string;
+  comment: string;
+};
 
+const main = async function (opt: Options): Promise<void> {
   const agent = new AtpAgent({ service: opt.pdsURL });
   await agent.login({ identifier: opt.handle, password: opt.password });
 
@@ -39,8 +48,8 @@ const opt = yargs(process.argv.slice(2)).options({
  cid  :         { type: 'string', description: 'subject cid'},
 //blobCid :     { type: 'string', description: 'subject blobCid'},
  comment :      { type: 'string', description: 'comment on assigning label', default:''},
- tls:           { type: 'string', description: 'ignore TLS verification(NODE_TLS_REJECT_UNAUTHORIZED)', default: '0'}
+ tls:           { type: 'string', description: 'set NODE_TLS_REJECT_UNAUTHORIZED explicitly for local development', default: '1'}
 }).parseSync()
 
-process.env['NODE_TLS_REJECT_UNAUTHORIZED']=opt.tls
-main(opt)
+process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = opt.tls
+main(opt as Options)

@@ -27,24 +27,28 @@ const dom = process.env.DOMAIN ?? 'mysky.local.com'
 // options to support any deployment.
 const opt = yargs(process.argv.slice(2)).options({
   endpoint:    { type: 'string', default: 'wss://ozone.' + dom },
-  bskyDBUrl:   { type: 'string', default: process.env.BSKY_DB_POSTGRES_URL   || 'postgres://pg:password@localhost/bsky', description: 'appview postgresDB URL'},
+  bskyDBUrl:   { type: 'string', default: process.env.BSKY_DB_POSTGRES_URL, description: 'appview postgresDB URL'},
   bskyDBSchema:{ type: 'string', default: process.env.BSKY_DB_POSTGRES_SCHEMA || 'bsky',                                     description: 'appview postgresDB Schema'},
-  tls:         { type: 'string', default: '0',                                                                               description: 'ignore TLS verification(NODE_TLS_REJECT_UNAUTHORIZED)'},
+  tls:         { type: 'string', default: '1',                                                                               description: 'set NODE_TLS_REJECT_UNAUTHORIZED explicitly for local development'},
 }).parseSync();
 
-process.env['NODE_TLS_REJECT_UNAUTHORIZED']=opt.tls
+if (!opt.bskyDBUrl) throw new Error('BSKY_DB_POSTGRES_URL is required');
+process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = opt.tls
 
 // TODO: use official typedef with lexicon base, atproto/packages/api/src/client/types/com/atproto/label/subscribeLabels.ts
 interface EvObject {
- labels: Array<{[key: string]: any}> // array of map(string,any)
- [key: string]: any;                 // other entries
+  labels: Array<Record<string, unknown>>;
+  [key: string]: unknown;
 }
 
 const sub = new Subscription({
   service: opt.endpoint,
   method:  'com.atproto.label.subscribeLabels',
   getState: () => ({}),
-  validate: (val: unknown) => val as object, // TODO: validate with lexicon
+  validate: (val: unknown) => {
+    if (typeof val !== 'object' || val === null) throw new Error('Invalid label subscription event');
+    return val;
+  }, // TODO: validate with lexicon
 });
 
 // DB instance for bsky.
