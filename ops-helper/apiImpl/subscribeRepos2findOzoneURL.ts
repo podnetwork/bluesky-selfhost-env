@@ -11,8 +11,14 @@ import { getServiceEndpoint, DidDocument } from '@atproto/common'
 import yargs                               from 'yargs/yargs';
 
 // TODO: use official typedef with lexicon base, atproto/packages/api/src/client/types/com/atproto/...
+interface RepoOperation {
+  path?: unknown;
+}
+
 interface EvObject {
- [key: string]: any;
+  '$type'?: unknown;
+  ops?: unknown;
+  repo?: unknown;
 }
 
 // receive events => dispatch them to handler
@@ -22,7 +28,7 @@ const run = async function(sub: Subscription)
       try {
          await handleEvent(ev as EvObject)
       } catch (e){
-         console.log('###### got error', e)
+         console.error('Failed to process repository subscription event:', e)
       }
    }
 }
@@ -30,20 +36,26 @@ const run = async function(sub: Subscription)
 // find event relatd to ozone service URL endpoint
 const handleEvent = async function(ev: EvObject) {
 
-    if ( (ev['$type'] != 'com.atproto.sync.subscribeRepos#commit') || (ev.ops == undefined) ) {
-      console.log('# ev != commit||ops ==> ignore')
-      return
+    if (ev['$type'] !== 'com.atproto.sync.subscribeRepos#commit' || !Array.isArray(ev.ops)) {
+      console.log('# event is not a commit with operations; ignoring it');
+      return;
     }
 
-    // check ev.opts if laberler.service exists...
-    const labeler = ( ev.ops.find( (op:any) => op.path=='app.bsky.labeler.service/self' ) != undefined );
-    if (labeler == false) {
+    const operations = (ev.ops as unknown[]).filter(
+      (op: unknown): op is RepoOperation => typeof op === 'object' && op !== null,
+    );
+    const labeler = operations.some((op) => op.path === 'app.bsky.labeler.service/self');
+    if (!labeler) {
        console.log('# ev == commit, ! labeler ==> ignore')
       return
     }
 
     // found event regarding to labeler => get its service endpoint (DID: ev.repo).
-    const endpoint = await did2ServiceEndpoint( ev.repo, '#atproto_labeler')
+    if (typeof ev.repo !== 'string') {
+      console.error('Commit event is missing a repository DID');
+      return;
+    }
+    const endpoint = await did2ServiceEndpoint(ev.repo, '#atproto_labeler');
     console.log ("#### Commit event(labeler):", ev.repo, " => ",  endpoint )
 }
 
@@ -61,16 +73,19 @@ const dom = process.env.DOMAIN ?? 'mysky.local.com'
 const opt = yargs(process.argv.slice(2)).options({
   bgsURL:    { type: 'string', default: 'wss://bgs.' + dom },
   plcURL:    { type: 'string', default: 'https://plc.' + dom },
-  tls:       { type: 'string', default: '0',          description: 'ignore TLS verification(NODE_TLS_REJECT_UNAUTHORIZED)'},
+  tls:       { type: 'string', default: '1',          description: 'set NODE_TLS_REJECT_UNAUTHORIZED explicitly for local development'},
 }).parseSync();
 
-process.env['NODE_TLS_REJECT_UNAUTHORIZED']=opt.tls
+process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = opt.tls
 
 const sub = new Subscription({
   service: opt.bgsURL,
   method:  'com.atproto.sync.subscribeRepos',
   getState: () => ({}),
-  validate: (val: unknown) => val as object, // TODO: validate with lexicon
+  validate: (val: unknown) => {
+    if (typeof val !== 'object' || val === null) throw new Error('Invalid repository subscription event');
+    return val;
+  }, // TODO: validate with lexicon
 });
 
 const didCache =   new MemoryCache()

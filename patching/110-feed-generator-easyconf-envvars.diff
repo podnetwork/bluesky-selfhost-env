@@ -8,10 +8,16 @@ index 0000000..4d46640
 +
 +# argv: commandline params to feed publishFeedGen.ts
 +
-+set handle  [lindex $argv 0]
-+set passwd  [lindex $argv 1]
-+set pdsURL  [lindex $argv 2]
-+set rname   [lindex $argv 3]
++set handle [lindex $argv 0]
++set passwd_file [lindex $argv 1]
++set pdsURL [lindex $argv 2]
++set rname [lindex $argv 3]
++
++if {![file readable $passwd_file]} {
++  puts stderr "The feed publisher password file is not readable"
++  exit 1
++}
++set passwd [string trim [read [open $passwd_file r]]]
 +
 +set timeout 5
 +

@@ -273,7 +273,10 @@ ozone-standalone.{$DOMAIN} {
 	tls {$EMAIL4CERTS} {
           on_demand
         }
-#       temporal support of no-auth API call, fill secrets.
-	reverse_proxy http://admin:{$BSKY_ADMIN_PASSWORDS}@bsky:2584
+# The credential is supplied as a base64-encoded environment value rather than
+# embedded in the upstream URL, which prevents it from appearing in proxy logs.
+	reverse_proxy bsky:2584 {
+		header_up Authorization "Basic {$BSKY_ADMIN_AUTH}"
+	}
 }
 # ends: additional (long FQDN)   <<<<<<<<<

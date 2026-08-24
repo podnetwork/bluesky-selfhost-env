@@ -3,7 +3,7 @@ version: "3"
 volumes:
   caddy-data:
   caddy-config:
- 
+
 services:
   caddy:
 #   cf. https://blog.kurokobo.com/archives/3669#Caddy_acme_server
@@ -16,7 +16,7 @@ services:
     environment:
       - DOMAIN=${DOMAIN}
       - EMAIL4CERTS=${EMAIL4CERTS}
-      - BSKY_ADMIN_PASSWORDS=${BSKY_ADMIN_PASSWORDS}
+      - BSKY_ADMIN_AUTH=${BSKY_ADMIN_AUTH}
       - bgsFQDN=${bgsFQDN}
       - bskyFQDN=${bskyFQDN}
       - feedgenFQDN=${feedgenFQDN}
@@ -71,7 +71,7 @@ services:
   social-app:
     image: itaru2622/fastapi:bookworm
     ports:
-      - 8001:8100
+      - 127.0.0.1:8001:8100
     environment:
       - app=main:app
       - opts=--host 0.0.0.0 --port 8100
@@ -80,7 +80,7 @@ services:
   pds:
     image: itaru2622/fastapi:bookworm
     ports:
-      - 2583:2583
+      - 127.0.0.1:2583:2583
     environment:
       - app=main:app
       - opts=--host 0.0.0.0 --port 2583
@@ -89,7 +89,7 @@ services:
   bsky:
     image: itaru2622/fastapi:bookworm
     ports:
-      - 2584:2584
+      - 127.0.0.1:2584:2584
     environment:
       - app=main:app
       - opts=--host 0.0.0.0 --port 2584

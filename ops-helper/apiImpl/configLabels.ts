@@ -4,9 +4,15 @@ import { AtpAgent } from "@atproto/api";
 import yargs        from 'yargs/yargs';
 import * as fs      from 'fs';
 
-const main = async (opt: any) => {
+type Options = {
+  pdsURL: string;
+  handle: string;
+  password: string;
+  labeldef: string;
+};
 
-  const agent = new AtpAgent({ service: opt.pdsURL })
+const main = async (opt: Options): Promise<void> => {
+  const agent = new AtpAgent({ service: opt.pdsURL });
   await agent.login({ identifier: opt.handle, password: opt.password });
 
   const content = fs.readFileSync(opt.labeldef == '-' ? process.stdin.fd : opt.labeldef , 'utf-8')
@@ -27,8 +33,11 @@ const opt = yargs(process.argv.slice(2)).options({
  handle:        { type: 'string', description: 'labeler handle'},
  password:      { type: 'string', description: 'labeler password'},
  labeldef:      { type: 'string', description: 'json file describing labels (policies part) default: stdin', default: '-' },
- tls:           { type: 'string', description: 'ignore TLS verification(NODE_TLS_REJECT_UNAUTHORIZED)', default: '0'}
+ tls:           { type: 'string', description: 'set NODE_TLS_REJECT_UNAUTHORIZED explicitly for local development', default: '1'}
 }).parseSync()
 
-process.env['NODE_TLS_REJECT_UNAUTHORIZED']=opt.tls
-main(opt);
+process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = opt.tls
+main(opt as Options).catch((error: unknown) => {
+  console.error('Failed to configure labels:', error);
+  process.exitCode = 1;
+});

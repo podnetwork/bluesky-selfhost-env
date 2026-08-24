@@ -38,7 +38,7 @@ OZONE_ADMIN_DIDS=${OZONE_ADMIN_DIDS} \
 OZONE_SERVER_DID=${OZONE_SERVER_DID} \
 ' \
 	| cat))
-	@echo ${_envs} | sed 's/ /\n/g' | awk -F= '{print $$1,"=",$$2}' | sed 's/ //g'
+		@echo "Loaded Docker environment; secret values are intentionally omitted from logs."
 
 _dockerUP_network:
 	-docker network create ${docker_network}
@@ -47,7 +47,7 @@ docker-pull:
 build:
 	COMPOSE_PROFILES=${COMPOSE_PROFILES} DOMAIN=${DOMAIN} asof=${asof} ${dockerCompose} -f ${f} build ${services}
 
-docker-start::      setupdir ${wDir}/config/caddy/Caddyfile ${wDir}/certs/root.crt ${wDir}/certs/ca-certificates.crt ${passfile} _applySdep _dockerUp
+docker-start::      setupdir ${wDir}/config/caddy/Caddyfile ${wDir}/certs/root.crt ${wDir}/certs/ca-certificates.crt ${passfile} ${feedgenSecret} _applySdep _dockerUp
 ifeq ($(auto_watchlog),true)
 docker-start::      docker-watchlog
 endif
@@ -57,7 +57,7 @@ ifeq ($(auto_watchlog),true)
 docker-start-bsky:: docker-watchlog
 endif
 
-docker-start-bsky-feedgen:: _applySfeed _dockerUp
+docker-start-bsky-feedgen:: ${feedgenSecret} _applySfeed _dockerUp
 ifeq ($(auto_watchlog),true)
 docker-start-bsky-feedgen:: docker-watchlog
 endif
@@ -74,7 +74,7 @@ endif
 
 # execute publishFeed on feed-generator
 publishFeed:
-	DOMAIN=${DOMAIN} asof=${asof} docker_network=${docker_network} ${dockerCompose} -f ${f} exec feed-generator /app/scripts/publishFeed.exp ${FEEDGEN_PUBLISHER_HANDLE} "${FEEDGEN_PUBLISHER_PASSWORD}" https://${pdsFQDN} whats-alf
+	DOMAIN=${DOMAIN} asof=${asof} docker_network=${docker_network} ${dockerCompose} -f ${f} exec feed-generator /app/scripts/publishFeed.exp ${FEEDGEN_PUBLISHER_HANDLE} /run/secrets/feedgen-password https://${pdsFQDN} whats-alf
 
 # execute reload on caddy container
 reloadCaddy:

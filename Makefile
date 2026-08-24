@@ -25,7 +25,7 @@ socialappFQDN ?=social-app.${DOMAIN}
 EMAIL4CERTS ?=internal
 
 # mail account, which PDS wants.
-PDS_EMAIL_SMTP_URL ?= smtps://change:me@smtp.gmail.com
+PDS_EMAIL_SMTP_URL ?=
 
 # feed-generator account in bluesky to send posts ( last part may need to be equal to PDS_HOSTNAME)
 FEEDGEN_PUBLISHER_HANDLE ?=feedgen.${pdsFQDN}
@@ -35,15 +35,17 @@ FEEDGEN_EMAIL ?=feedgen@example.com
 OZONE_ADMIN_HANDLE ?=ozone-admin.${pdsFQDN}
 OZONE_ADMIN_EMAIL  ?=ozone-admin@example.com
 
-# datetime to distinguish docker images and sources (date in %Y-%m-%d or 'latest' in docker image naming manner)
-asof ?=latest
-#asof ?=2024-04-03
+# Select an audited image/source release explicitly (YYYY-MM-DD).
+asof ?=2025-06-08
+# Override asof explicitly when selecting a different audited release.
 #asof ?=$(shell date +'%Y-%m-%d')
 
 
 ifeq ($(EMAIL4CERTS), internal)
-GOINSECURE :=${DOMAIN},*.${DOMAIN}
-NODE_TLS_REJECT_UNAUTHORIZED :=0
+# Keep certificate verification enabled. Install the generated CA certificate in
+# each client container instead of disabling TLS globally.
+GOINSECURE ?=
+NODE_TLS_REJECT_UNAUTHORIZED ?=1
 else
 GOINSECURE ?=
 NODE_TLS_REJECT_UNAUTHORIZED ?=1
@@ -71,6 +73,7 @@ rDir ?=${wDir}/repos
 
 # file path to store generated passwords with openssl, during ops.
 passfile ?=${wDir}/config/secrets-passwords.env
+feedgenSecret ?=${wDir}/config/feedgen-password.secret
 
 # docker-compose file
 f ?=${wDir}/docker-compose.yaml
@@ -190,9 +193,14 @@ delRepoDirAll:
 # generate secrets for test env
 genSecrets: ${passfile}
 ${passfile}: ./config/gen-secrets.sh
-	wDir=${wDir} ./config/gen-secrets.sh > $@
-	cat $@
+	umask 077; wDir=${wDir} ./config/gen-secrets.sh > $@
+	chmod 600 $@
 	@echo "secrets generated and stored in $@"
+
+${feedgenSecret}: ${passfile}
+	umask 077; awk -F= '$$1 == "FEEDGEN_PUBLISHER_PASSWORD" { print $$2; found=1 } END { if (!found) exit 1 }' ${passfile} > $@
+	chmod 600 $@
+	@echo "feed publisher secret generated and stored in $@"
 
 setupdir:
 	mkdir -p ${aDir}
@@ -243,10 +251,10 @@ echo:
 	@echo "PDS_EMAIL_SMTP_URL: ${PDS_EMAIL_SMTP_URL}"
 	@echo "FEEDGEN_EMAIL: ${FEEDGEN_EMAIL}"
 	@echo "FEEDGEN_PUBLISHER_HANDLE: ${FEEDGEN_PUBLISHER_HANDLE}"
-	@echo "FEEDGEN_PUBLISHER_PASSWORD: ${FEEDGEN_PUBLISHER_PASSWORD}"
+	@echo "FEEDGEN_PUBLISHER_PASSWORD: [redacted]"
 	@echo "OZONE_ADMIN_EMAIL: ${OZONE_ADMIN_EMAIL}"
 	@echo "OZONE_ADMIN_HANDLE: ${OZONE_ADMIN_HANDLE}"
-	@echo "OZONE_ADMIN_PASSWORD: ${OZONE_ADMIN_PASSWORD}"
+	@echo "OZONE_ADMIN_PASSWORD: [redacted]"
 	@echo ""
 	@echo "wDir:     ${wDir}"
 	@echo "passfile: ${passfile}"
